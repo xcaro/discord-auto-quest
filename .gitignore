@@ -1,5 +1,7 @@
+# Local runtime credentials and client profile
 .token
 agent.json
+
 # ===== Python =====
 __pycache__/
 *.py[cod]
@@ -89,8 +91,10 @@ instance/
 # Sphinx documentation
 docs/_build/
 
-# pyenv / pipenv / poetry / pdm
-.python-version
+# uv: keep the project's Python pin, pyproject.toml and uv.lock in Git
+.uv-cache/
+
+# PDM
 .pdm-python
 __pypackages__/
 
@@ -103,6 +107,8 @@ celerybeat.pid
 *.iml
 *.iws
 *.ipr
+*___jb_tmp___
+*___jb_old___
 out/
 cmake-build-*/
 
@@ -116,6 +122,7 @@ fabric.properties
 
 # ===== macOS =====
 .DS_Store
+__MACOSX/
 .AppleDouble
 .LSOverride
 Icon

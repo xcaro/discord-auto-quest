@@ -1,6 +1,5 @@
 """Main loop: scan → accept → complete (videos run in parallel)."""
 import random
-import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List
 
@@ -13,7 +12,7 @@ from .quest_utils import (
     get_quest_name, get_remaining_seconds, get_task_names, get_task_type,
     is_claimed, is_completed, is_enrolled, is_expired,
 )
-from .rewards import describe_rewards, has_allowed_reward
+from .rewards import describe_rewards, get_orb_quantity, has_allowed_reward
 
 
 class QuestRunner:
@@ -94,25 +93,43 @@ class QuestRunner:
     # ── Display ───────────────────────────────────────────────────────────────
     @staticmethod
     def print_overview(quests: List[dict]) -> None:
-        relevant = [q for q in quests if has_allowed_reward(q)]
-        done = [q for q in relevant if is_completed(q)]
-        expired = [q for q in relevant if is_expired(q) and not is_completed(q)]
+        if not enabled("INFO"):
+            QuestRunner.print_unclaimed(quests)
+            return
 
+        debug = enabled("DEBUG")
+        relevant = done = expired = 0
         shown = []
-        for q in relevant:
-            if is_completed(q) and not config.SHOW_COMPLETED:
+        excluded = []
+        hidden = []
+        for q in quests:
+            if not has_allowed_reward(q):
+                if debug:
+                    excluded.append(q)
                 continue
-            if is_expired(q) and not is_completed(q) and not config.SHOW_EXPIRED:
-                continue
+            relevant += 1
+            if is_completed(q):
+                done += 1
+                if not config.SHOW_COMPLETED:
+                    if debug:
+                        hidden.append((q, "done"))
+                    continue
+            elif is_expired(q):
+                expired += 1
+                if not config.SHOW_EXPIRED:
+                    if debug:
+                        hidden.append((q, "expired"))
+                    continue
             shown.append(q)
 
-        log(f"Total {len(quests)} quests | matching reward {len(relevant)} "
-            f"({len(quests) - len(relevant)} excluded by reward) | "
-            f"done {len(done)} | expired {len(expired)} | remaining {len(shown)}", "info")
+        log(f"Total {len(quests)} quests | matching reward {relevant} "
+            f"({len(quests) - relevant} excluded by reward) | "
+            f"done {done} | expired {expired} | remaining {len(shown)}", "info")
 
         for q in sort_quests(shown):
-            reason = skip_reason(q) if not is_completed(q) else None
-            if is_completed(q):
+            completed = is_completed(q)
+            reason = None if completed else skip_reason(q)
+            if completed:
                 icon = f"{Colors.GREEN}✓{Colors.RESET}"
             elif is_enrolled(q):
                 icon = f"{Colors.YELLOW}{'⚠' if reason else '▶'}{Colors.RESET}"
@@ -128,22 +145,20 @@ class QuestRunner:
                 line += f"  {Colors.DIM}← {reason}{Colors.RESET}"
             log(line, "info")
 
-        if enabled("DEBUG"):
-            for q in quests:
-                if not has_allowed_reward(q):
-                    log(f"  · excluded by reward: {get_quest_name(q)} → {describe_rewards(q)}", "debug")
-            for q in relevant:
-                if q not in shown:
-                    why = "done" if is_completed(q) else "expired"
-                    log(f"  · hidden from table ({why}): {get_quest_name(q)}", "debug")
+        for q in excluded:
+            log(f"  · excluded by reward: {get_quest_name(q)} → {describe_rewards(q)}", "debug")
+        for q, why in hidden:
+            log(f"  · hidden from table ({why}): {get_quest_name(q)}", "debug")
 
         QuestRunner.print_unclaimed(quests)
 
     @staticmethod
     def print_unclaimed(quests: List[dict]) -> None:
+        if not config.WARN_UNCLAIMED or not enabled("WARNING"):
+            return
         unclaimed = [q for q in quests
-                     if has_allowed_reward(q) and is_completed(q) and not is_claimed(q)]
-        if config.WARN_UNCLAIMED and unclaimed:
+                     if is_completed(q) and not is_claimed(q) and has_allowed_reward(q)]
+        if unclaimed:
             log(f"{len(unclaimed)} quests completed but reward NOT yet claimed (open Discord to claim):", "warn")
             for q in unclaimed:
                 log(f"    • {get_quest_name(q)} → {describe_rewards(q)}", "warn")
@@ -211,7 +226,7 @@ class QuestRunner:
 
         quests = self.fetch_quests()
         if not quests:
-            log("No quests found", "info")
+            log("No quests found. Total Orbs this run: 0.", "info")
             return
 
         self.print_overview(quests)
@@ -219,7 +234,7 @@ class QuestRunner:
 
         actionable = sort_quests(q for q in quests if is_actionable(q, self.done_ids))
         if not actionable:
-            log("No quests need to be completed. Finished.", "info")
+            log("No quests need to be completed. Total Orbs this run: 0.", "info")
             return
 
         log(f"\n{len(actionable)} quests to complete:", "info")
@@ -234,8 +249,11 @@ class QuestRunner:
             return
 
         total = len(actionable)
-        ok = len(self.done_ids)
-        log(f"Done: {ok}/{total} quests completed.", "ok" if ok == total else "warn")
-        if ok:
+        completed = {q["id"]: q for q in actionable if q["id"] in self.done_ids}
+        ok = len(completed)
+        orbs = sum(get_orb_quantity(q) for q in completed.values())
+        log(f"Done: {ok}/{total} quests completed. Total Orbs this run: {orbs:,}.",
+            "ok" if ok == total else "warn")
+        if ok and config.WARN_UNCLAIMED and enabled("WARNING"):
             self.print_unclaimed(self.fetch_quests())
         log("Finished.", "info")
