@@ -7,7 +7,7 @@ import config
 from . import completers, control
 from .api import DiscordAPI, get_retry_after
 from .filters import is_actionable, is_completable, skip_reason, sort_quests
-from .logger import Colors, enabled, log
+from .logger import Colors, enabled, log, quest_status, quest_table
 from .quest_utils import (
     get_quest_name, get_remaining_seconds, get_task_names, get_task_type,
     is_claimed, is_completed, is_enrolled, is_expired,
@@ -63,7 +63,7 @@ class QuestRunner:
                     control.sleep(wait)
                     continue
                 if r.status_code in (200, 201, 204):
-                    log(f"Enrolled: {Colors.BOLD}{name}{Colors.RESET}", "ok")
+                    log(f"Enrolled: {Colors.BOLD}{name}{Colors.RESET}", "debug")
                     return True
                 log(f"Enroll \"{name}\" failed ({r.status_code}): {r.text[:200]}", "warn")
                 return False
@@ -81,7 +81,7 @@ class QuestRunner:
         if not todo:
             return quests
 
-        log(f"Found {len(todo)} un-enrolled quests – auto-accepting...", "info")
+        log(f"Found {len(todo)} un-enrolled quests – auto-accepting...", "debug")
         for q in todo:
             if control.stopped():
                 break
@@ -124,7 +124,7 @@ class QuestRunner:
 
         log(f"Total {len(quests)} quests | matching reward {relevant} "
             f"({len(quests) - relevant} excluded by reward) | "
-            f"done {done} | expired {expired} | remaining {len(shown)}", "info")
+            f"done {done} | expired {expired} | remaining {len(shown)}", "debug")
 
         for q in sort_quests(shown):
             completed = is_completed(q)
@@ -143,7 +143,7 @@ class QuestRunner:
             line = f"  {icon} {get_quest_name(q)} [{task}, ~{mins:.0f}m] → {describe_rewards(q)}"
             if reason and config.SHOW_SKIP_REASON:
                 line += f"  {Colors.DIM}← {reason}{Colors.RESET}"
-            log(line, "info")
+            log(line, "info" if completed or reason else "debug")
 
         for q in excluded:
             log(f"  · excluded by reward: {get_quest_name(q)} → {describe_rewards(q)}", "debug")
@@ -174,9 +174,17 @@ class QuestRunner:
         control.sleep(wait)
 
     def _start(self, quest: dict) -> bool:
-        log(f"━━━ Starting: {Colors.BOLD}{get_quest_name(quest)}{Colors.RESET} "
-            f"(task: {get_task_type(quest)}) ━━━", "info")
-        return completers.complete(self.api, quest)
+        key, name = quest["id"], get_quest_name(quest)
+        task = get_task_type(quest)
+        status = "Watching" if task in completers.VIDEO_TASKS else "Running"
+        quest_status(key, name, status)
+        try:
+            ok = completers.complete(self.api, quest)
+        except Exception:
+            quest_status(key, name, "Failed")
+            raise
+        quest_status(key, name, "Done" if ok else "Stopped" if control.stopped() else "Failed")
+        return ok
 
     def _video_job(self, quest: dict) -> bool:
         lo, hi = config.VIDEO_START_JITTER
@@ -186,7 +194,7 @@ class QuestRunner:
 
     def run_videos(self, videos: List[dict]) -> None:
         workers = max(1, min(config.VIDEO_MAX_THREADS, len(videos)))
-        log(f"🎬 {len(videos)} video quests – running with {workers} threads", "info")
+        log(f"🎬 {len(videos)} video quests – running with {workers} threads", "debug")
         with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="video") as ex:
             futures = {ex.submit(self._video_job, q): q for q in videos}
             try:
@@ -216,13 +224,10 @@ class QuestRunner:
 
     # ── Run one pass then stop ────────────────────────────────────────────────
     def run(self) -> None:
-        log("=" * 60, "info")
-        log(f"{Colors.BOLD}Discord Quest Auto-Completer{Colors.RESET}", "info")
         rewards = ", ".join(str(t) for t in sorted(config.ALLOWED_REWARD_TYPES))
         log(f"Auto-accept: {'ON' if config.AUTO_ACCEPT else 'OFF'} | "
             f"Reward types: {rewards} | Sort: {config.SORT_BY} | "
-            f"Min orbs: {config.MIN_ORBS} | Video threads: {config.VIDEO_MAX_THREADS}", "info")
-        log("=" * 60, "info")
+            f"Min orbs: {config.MIN_ORBS} | Video threads: {config.VIDEO_MAX_THREADS}", "debug")
 
         quests = self.fetch_quests()
         if not quests:
@@ -237,12 +242,12 @@ class QuestRunner:
             log("No quests need to be completed. Total Orbs this run: 0.", "info")
             return
 
-        log(f"\n{len(actionable)} quests to complete:", "info")
         videos = [q for q in actionable if get_task_type(q) in completers.VIDEO_TASKS]
         others = [q for q in actionable if get_task_type(q) not in completers.VIDEO_TASKS]
-        if videos:
-            self.run_videos(videos)
-        self.run_sequential(others)
+        with quest_table([(q["id"], get_quest_name(q)) for q in actionable]):
+            if videos:
+                self.run_videos(videos)
+            self.run_sequential(others)
 
         if control.stopped():
             log("Stopped on request.", "warn")
@@ -252,8 +257,7 @@ class QuestRunner:
         completed = {q["id"]: q for q in actionable if q["id"] in self.done_ids}
         ok = len(completed)
         orbs = sum(get_orb_quantity(q) for q in completed.values())
-        log(f"Done: {ok}/{total} quests completed. Total Orbs this run: {orbs:,}.",
+        log(f"{ok}/{total} completed · {orbs:,} Orbs",
             "ok" if ok == total else "warn")
         if ok and config.WARN_UNCLAIMED and enabled("WARNING"):
             self.print_unclaimed(self.fetch_quests())
-        log("Finished.", "info")

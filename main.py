@@ -10,30 +10,21 @@ from quest_bot.api import DiscordAPI
 from quest_bot.logger import Colors, log
 from quest_bot.runner import QuestRunner
 
-BANNER = f"""
-{Colors.BOLD}{Colors.CYAN}╔══════════════════════════════════════════════╗
-║          Discord Quest Auto-Completer        ║
-║   Auto scan · Auto accept · Auto complete    ║
-╚══════════════════════════════════════════════╝{Colors.RESET}
-"""
-
-
 def load_token() -> str:
     if len(sys.argv) > 1:
         return sys.argv[1].strip()
     env = os.environ.get(config.TOKEN_ENV, "").strip()
     if env:
-        log(f"Read token from environment variable {config.TOKEN_ENV}", "info")
+        log(f"Read token from environment variable {config.TOKEN_ENV}", "debug")
         return env
     if os.path.exists(config.TOKEN_FILE):
         with open(config.TOKEN_FILE, "r") as f:
-            log(f"Read token from file {config.TOKEN_FILE}", "info")
+            log(f"Read token from file {config.TOKEN_FILE}", "debug")
             return f.read().strip()
     return input(f"{Colors.BOLD}Enter Discord Token: {Colors.RESET}").strip()
 
 
 def main() -> None:
-    print(BANNER)
     token = load_token()
     if not token:
         log("Token is empty – exiting.", "error")

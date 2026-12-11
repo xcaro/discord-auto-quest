@@ -66,8 +66,8 @@ VIDEO_INTERVAL = 1            # seconds to rest between video requests
 #   "DEBUG"    Diagnostics: every HTTP request (method, path, status, size, time,
 #              thread name), hidden/excluded quests with reasons, number of excluded quests.
 #   "PROGRESS" Progress of each quest (e.g. 84/900s), at most 1 line per PROGRESS_LOG_INTERVAL seconds.
-#   "INFO"     Default. Banner, quest table + skip reasons, quest start/completion,
-#              per-quest countdown (MM:SS), summary, agent updates.
+#   "INFO"     Default. Live quest table in a terminal, start and finish events in a file,
+#              skip reasons and run summary.
 #   "WARNING"  Warnings only: rate limit, unclaimed quests, single API call errors...
 #   "ERROR"    Serious errors only: wrong token, quest dropped after consecutive errors, 401...
 LOG_LEVEL = "INFO"

@@ -59,7 +59,7 @@ def _log_summary(agent: dict) -> None:
     else:
         d = agent["desktop"]
         detail = f"Discord {d['client_version']} / Electron {d['electron_version']}"
-    log(f"Agent: {agent['profile']} | {detail} | build {agent['build_number']}", "info")
+    log(f"Agent: {agent['profile']} | {detail} | build {agent['build_number']}", "debug")
 
 
 # ── Build headers ─────────────────────────────────────────────────────────────
