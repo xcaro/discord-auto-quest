@@ -12,7 +12,7 @@ from .logger import Colors, log
 
 def unauthorized_hint(api) -> str:
     return (f"401 Unauthorized (current agent profile: '{api.profile}'). "
-            "If the token is correct, try setting \"profile\": \"desktop\" in agent.json "
+            "If the token is correct, try setting AGENT_PROFILE to \"desktop\" in config.py "
             "(game-playing quests need the desktop client), or double-check the token.")
 
 

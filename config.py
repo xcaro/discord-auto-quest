@@ -67,16 +67,13 @@ VIDEO_INTERVAL = 1            # seconds to rest between video requests
 #              thread name), hidden/excluded quests with reasons, number of excluded quests.
 #   "PROGRESS" Progress of each quest (e.g. 84/900s), at most 1 line per PROGRESS_LOG_INTERVAL seconds.
 #   "INFO"     Default. Banner, quest table + skip reasons, quest start/completion,
-#              summary, agent updates.
+#              per-quest countdown (MM:SS), summary, agent updates.
 #   "WARNING"  Warnings only: rate limit, unclaimed quests, single API call errors...
 #   "ERROR"    Serious errors only: wrong token, quest dropped after consecutive errors, 401...
 LOG_LEVEL = "INFO"
 PROGRESS_LOG_INTERVAL = 10    # minimum seconds between 2 progress lines of the same quest
 
 # ── Agent (client emulation) ──────────────────────────────────────────────────
-# Client parameters (build number, version...) live in AGENT_FILE and are auto-updated.
-AGENT_FILE = "agent.json"
-AUTO_UPDATE_AGENT = True      # automatically fetch the latest version; to lock a field, add it to "pinned" in agent.json
-AGENT_MAX_AGE_HOURS = 24      # how long before checking again
+AGENT_PROFILE = "desktop"      # "desktop" or "browser"
 LOCALE = "en-US"
 TIMEZONE = "Asia/Ho_Chi_Minh"

@@ -4,7 +4,7 @@
 # Change Python for first-time setup:  PYTHON=3.13 ./run.sh
 set -euo pipefail
 
-# Always run from the directory containing run.sh (.token and agent.json are looked up relative to it)
+# Always run from the directory containing run.sh (.token is looked up relative to it)
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 if ! command -v uv >/dev/null 2>&1; then

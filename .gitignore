@@ -1,6 +1,5 @@
-# Local runtime credentials and client profile
+# Local runtime credentials
 .token
-agent.json
 
 # ===== Python =====
 __pycache__/
